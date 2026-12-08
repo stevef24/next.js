@@ -17,8 +17,8 @@ function expectDistinctRscFallbacks(outputs: BuildComplete['outputs']) {
   ])
 }
 
-// This test reads adapter outputs from the local filesystem.
-// @force-gate !deploy
+// These tests read adapter outputs from a local production build.
+// @force-gate start
 describe('adapter-pages-index', () => {
   describe('SSR', () => {
     const { next } = nextTestSetup({
