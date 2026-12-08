@@ -1,26 +1,63 @@
-import { nextTestSetup } from 'e2e-utils'
+import path from 'path'
+import { FileRef, nextTestSetup } from 'e2e-utils'
 import type { NextAdapter } from 'next'
+
+type BuildComplete = Parameters<NextAdapter['onBuildComplete']>[0]
+
+function expectDistinctRscFallbacks(outputs: BuildComplete['outputs']) {
+  const fallbacks = outputs.staticFiles
+    .filter((output) => output.filePath.endsWith('rsc-fallback.json'))
+    .map((output) => output.pathname)
+    .filter((pathname) => /^\/index[/.]/.test(pathname))
+
+  expect(fallbacks.sort()).toEqual([
+    '/index.rsc',
+    '/index/index.rsc',
+    '/index/index/prerendered.rsc',
+  ])
+}
 
 // This test reads adapter outputs from the local filesystem.
 // @force-gate !deploy
 describe('adapter-pages-index', () => {
-  const { next } = nextTestSetup({
-    files: __dirname,
+  describe('SSR', () => {
+    const { next } = nextTestSetup({
+      files: __dirname,
+    })
+
+    it('emits distinct RSC fallbacks for the root and routes under /index', async () => {
+      const { outputs }: BuildComplete = await next.readJSON(
+        'build-complete.json'
+      )
+      expectDistinctRscFallbacks(outputs)
+    })
   })
 
-  it('emits distinct RSC fallbacks for the root and routes under /index', async () => {
-    const { outputs }: Parameters<NextAdapter['onBuildComplete']>[0] =
-      await next.readJSON('build-complete.json')
+  describe('SSG', () => {
+    const prerenderedPage = new FileRef(
+      path.join(__dirname, 'pages/index/prerendered.tsx')
+    )
+    const { next } = nextTestSetup({
+      files: __dirname,
+      overrideFiles: {
+        'pages/index.tsx': prerenderedPage,
+        'pages/index/index.tsx': prerenderedPage,
+      },
+    })
 
-    const fallbacks = outputs.staticFiles
-      .filter((output) => output.filePath.endsWith('rsc-fallback.json'))
-      .map((output) => output.pathname)
-      .filter((pathname) => /^\/index[/.]/.test(pathname))
-
-    expect(fallbacks.sort()).toEqual([
-      '/index.rsc',
-      '/index/index.rsc',
-      '/index/index/prerendered.rsc',
-    ])
+    it('emits distinct HTML, JSON, and RSC outputs for the root and routes under /index', async () => {
+      const { buildId, outputs }: BuildComplete = await next.readJSON(
+        'build-complete.json'
+      )
+      expectDistinctRscFallbacks(outputs)
+      expect(outputs.prerenders.map((output) => output.pathname)).toEqual(
+        expect.arrayContaining([
+          '/',
+          '/index',
+          `/_next/data/${buildId}/index.json`,
+          `/_next/data/${buildId}/index/index.json`,
+        ])
+      )
+    })
   })
 })

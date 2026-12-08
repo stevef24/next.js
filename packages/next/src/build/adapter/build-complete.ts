@@ -2545,17 +2545,11 @@ export async function handleBuildComplete({
 
       const prerendersByPathname = new Map<string, AdapterOutput['PRERENDER']>()
       for (const output of outputs.prerenders) {
-        let pathname = output.pathname
-        if (pathname === config.basePath && config.basePath !== '/') {
-          pathname = path.posix.join(config.basePath, '/index')
-        } else if (pathname === '/') {
-          pathname = '/index'
-        }
-
+        const { pathname } = output
         const existingOutput = prerendersByPathname.get(pathname)
         if (existingOutput) {
           throw new InvariantError(
-            `Multiple prerender outputs target ${JSON.stringify(pathname)} (ids ${JSON.stringify(existingOutput.id)} and ${JSON.stringify(output.id)}, pathnames ${JSON.stringify(existingOutput.pathname)} and ${JSON.stringify(output.pathname)})`
+            `Multiple prerender outputs target ${JSON.stringify(pathname)} (ids ${JSON.stringify(existingOutput.id)} and ${JSON.stringify(output.id)})`
           )
         }
         prerendersByPathname.set(pathname, output)
